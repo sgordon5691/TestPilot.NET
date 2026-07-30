@@ -1,0 +1,5 @@
+<Project>
+  <!-- Intentionally empty: isolates anything under "Test Projects" from the repo-wide
+       Directory.Build.props (TreatWarningsAsErrors, etc.), since these are sample/demo
+       projects for trying TestPilot out, not code held to this repo's own build standards. -->
+</Project>

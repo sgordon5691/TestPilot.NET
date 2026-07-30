@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TestPilot.Domain\TestPilot.Domain.csproj" />
+    <ProjectReference Include="..\TestPilot.Application\TestPilot.Application.csproj" />
+    <ProjectReference Include="..\TestPilot.Abstractions\TestPilot.Abstractions.csproj" />
+    <ProjectReference Include="..\TestPilot.Infrastructure\TestPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\TestPilot.NUnit\TestPilot.NUnit.csproj" />
+    <ProjectReference Include="..\TestPilot.Reporting.Console\TestPilot.Reporting.Console.csproj" />
+    <ProjectReference Include="..\TestPilot.Reporting.Json\TestPilot.Reporting.Json.csproj" />
+    <ProjectReference Include="..\TestPilot.Reporting.Markdown\TestPilot.Reporting.Markdown.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
+    <PackageReference Include="Scrutor" Version="7.0.0" />
+    <PackageReference Include="System.CommandLine" Version="3.0.0-preview.6.26359.118" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+</Project>

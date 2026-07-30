@@ -2,183 +2,196 @@
 
 > **Making automated tests smarter.**
 
-TestPilot.NET is an open-source **test intelligence platform** for .NET that enhances existing testing frameworks with diagnostics, static analysis, reporting, and optional AI-assisted insights.
+TestPilot.NET is an open-source **test intelligence platform** for .NET that sits on top of your existing test framework (NUnit today; xUnit and MSTest planned) and tells you things your test runner won't: which tests are flaky, which are slow relative to the rest of your suite, and where your test *source* itself has quality problems like empty tests or `Thread.Sleep`-based waits.
 
-Unlike traditional testing frameworks that focus on executing tests, TestPilot.NET focuses on helping developers **understand, improve, and maintain** their test suites.
-
----
-
-## Vision
-
-Modern testing frameworks such as NUnit, xUnit, and MSTest do an excellent job of running tests.
-
-However, they often leave developers asking questions like:
-
-* Why did this test fail?
-* Is this test flaky?
-* Are these tests actually well-written?
-* Which tests should I run after making this change?
-* How healthy is my overall test suite?
-* Where should I improve test quality?
-
-TestPilot.NET aims to answer these questions through intelligent analysis while remaining framework-agnostic.
+It doesn't run your tests. It reads the results your framework already produces, optionally looks at your test project's source via Roslyn, and reports on the health of your suite.
 
 ---
 
-# Features (Planned)
+## Status: V1 available
 
-## Test Intelligence
-
-* Test suite health analysis
-* Flaky test detection
-* Failure trend analysis
-* Slow test identification
-* Test quality metrics
-* Risk analysis
+The core pipeline works end-to-end today: **parse NUnit results → analyze test health → report**, plus real Roslyn-based source analysis and basic git integration. See [What's in V1](#whats-in-v1) below for the exact feature list, and [Roadmap](#roadmap) for what's next.
 
 ---
 
-## Roslyn Analyzers
+## Quick start
 
-* Missing assertions
-* Empty tests
-* Poor naming conventions
-* Shared mutable state
-* Thread.Sleep detection
-* Improper async usage
-* Duplicate test cases
-* Additional best-practice diagnostics
+**Prerequisites:** [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (build and runtime).
 
----
+```bash
+git clone https://github.com/sgordon5691/TestPilot.NET.git
+cd TestPilot.NET
+dotnet build TestPilot.slnx
+```
 
-## Reporting
+The repo includes a small sample NUnit project at `Test Projects/SampleApp.Tests` with a deliberate mix of a slow test, an empty test, and a flaky test, so you can see TestPilot do something interesting immediately:
 
-Generate reports in multiple formats:
+```bash
+# 1. Run the sample project's tests and produce an NUnit3 XML result file.
+#    --results-directory pins down where the logger's relative path resolves, regardless
+#    of your current directory - a known quirk of the NUnit test logger, not TestPilot.
+dotnet test "Test Projects/SampleApp.Tests" --results-directory "Test Projects/SampleApp.Tests" --logger "nunit;LogFilePath=result.xml"
 
-* Console
-* HTML
-* Markdown
-* JSON
-* SARIF
+# 2. Analyze it.
+dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.Tests/result.xml" --project "Test Projects/SampleApp.Tests/SampleApp.Tests.csproj"
+```
 
----
+You should see output like:
 
-## Git Integration
+```
+TestPilot.NET Analysis Report
+Suite: SampleApp.Tests.dll
 
-Analyze changes to provide:
+Health Metrics:
+  Flakiness Score:   0.0 %
+  Average Duration:  00:00:00.2177069
+  Runs Analyzed:     1
 
-* Test impact analysis
-* Suspected culprit commits
-* Recommended tests to execute
-* Release risk summaries
+Diagnostics (3):
+  [INFO] SLOW001: Test averages 208ms, 4.8x the suite average of 44ms. (TestCase: SampleApp.Tests.CalculatorTests.SlowOperation_CompletesEventually)
+  [WARNING] TP0001: Test method 'NotImplementedYet' has an empty body and does not verify anything
+  [WARNING] TP0002: Avoid calling Thread.Sleep in test code; it slows down the suite and can cause timing-dependent flakiness
+```
 
----
+Run steps 1–2 a few more times in a row and you'll also see `FLAKY001` appear once the sample's intentionally non-deterministic test has landed on both outcomes across your accumulated run history.
 
-## AI-Assisted Insights (Optional)
-
-AI is designed to **enhance**, not replace, traditional tooling.
-
-Potential capabilities include:
-
-* Failure explanations
-* Suggested edge cases
-* Assertion recommendations
-* Test quality feedback
-* Automated documentation
-* Pull request summaries
-
-All AI features will be optional. Core functionality will never require an AI provider.
+Point it at your own NUnit project the same way — swap the paths for your own test project's `.csproj` and result file.
 
 ---
 
-# Supported Frameworks
+## Usage
 
-Initial development will focus on:
+### `testpilot analyze`
 
-* NUnit
+```
+testpilot analyze <result-file> [--format console|json|markdown] [--output <path>] [--history-dir <dir>] [--project <csproj>]
+```
 
-Future support is planned for:
+| Option | Description |
+|---|---|
+| `<result-file>` | Path to an NUnit3 XML result file (required). |
+| `--format` | `console` (default), `json`, or `markdown`. |
+| `--output` | Write the report to a file instead of stdout. |
+| `--history-dir` | Directory for TestPilot's local run-history store. Default: `.testpilot`. |
+| `--project` | Path to the test project's `.csproj`. Enables real Roslyn-based test discovery and the built-in Roslyn analyzers (`TP0001`, `TP0002`). Without it, TestPilot still runs the history-based analyzers (`FLAKY001`, `SLOW001`), just without source-level diagnostics. |
 
-* xUnit
-* MSTest
-* Additional .NET testing frameworks
+### `testpilot changed-files`
 
----
+```
+testpilot changed-files --since <ref> [--repo <path>]
+```
 
-# Project Goals
+Lists files changed since a given git ref (commit SHA, branch, tag), including uncommitted changes — the building block for future test-impact analysis (not implemented yet).
 
-The architecture emphasizes:
+### Configuration file
 
-* Clean Architecture
-* SOLID principles
-* Extensibility
-* Dependency Injection
-* Plugin-based design
-* High performance
-* Excellent testability
-* Long-term maintainability
+Drop a `testpilot.json` in your working directory to set defaults instead of repeating flags:
 
-This project is intended to serve both individual developers and enterprise teams managing large automated test suites.
+```json
+{
+  "format": "markdown",
+  "historyDirectory": ".testpilot",
+  "project": "MyProject.Tests/MyProject.Tests.csproj"
+}
+```
 
----
+CLI flags always override `testpilot.json`, which overrides the built-in defaults.
 
-# Why TestPilot.NET?
+### Diagnostics reference
 
-Rather than replacing existing testing frameworks, TestPilot.NET enhances them.
-
-Think of it as a layer of intelligence that sits above your current testing framework to provide actionable insights into the quality, health, and maintainability of your automated tests.
-
----
-
-# Roadmap
-
-## Phase 1
-
-* Project foundation
-* Core architecture
-* NUnit integration
-* Basic analysis engine
-
-## Phase 2
-
-* Roslyn analyzers
-* HTML reporting
-* Test suite metrics
-
-## Phase 3
-
-* Git integration
-* Flaky test detection
-* Test impact analysis
-
-## Phase 4
-
-* Optional AI integrations
-* Additional framework support
-* IDE extensions
+| Rule ID | Source | What it flags |
+|---|---|---|
+| `FLAKY001` | Application analyzer | A test with both passing and failing outcomes across recorded history. |
+| `SLOW001` | Application analyzer | A test averaging more than 3x the suite's own average duration. |
+| `TP0001` | Roslyn analyzer | A `[Test]`-attributed method with an empty body. |
+| `TP0002` | Roslyn analyzer | A call to `Thread.Sleep` in test code. |
 
 ---
 
-# Contributing
+## What's in V1
 
-Contributions, suggestions, feature requests, and bug reports are welcome.
+- **NUnit adapter** — streaming NUnit3 XML result parsing; Roslyn-based discovery of `[Test]`-attributed methods.
+- **Analysis pipeline** — pluggable `IAnalyzer` pipeline; ships `FLAKY001` and `SLOW001`.
+- **Roslyn analyzers** — `TP0001` (empty test) and `TP0002` (`Thread.Sleep` usage), runnable both by TestPilot's own CLI and as a normal analyzer package in an IDE/build.
+- **Reporting** — Console, JSON, and Markdown report generators.
+- **Run history** — local, append-only JSON-Lines store (`.testpilot/history/`) so flaky/slow detection improves as you accumulate runs.
+- **Real source discovery** — `--project` loads your test project via MSBuildWorkspace for genuine Roslyn-based analysis, not just result-file parsing.
+- **Git integration (basic)** — `changed-files` lists what changed since a ref, via LibGit2Sharp.
+- **Configuration** — `testpilot.json` for repo-committed defaults.
 
-As the project matures, contribution guidelines and coding standards will be published.
+### Not yet built
+
+- xUnit / MSTest adapters
+- HTML / SARIF reporters
+- Test-impact analysis (mapping changed files to affected tests)
+- AI-assisted insights
+- Additional Roslyn analyzers (poor naming, shared mutable state, duplicate tests, improper async usage, etc.)
 
 ---
 
-# License
+## Architecture
 
-This project is licensed under the MIT License.
+Clean Architecture, dependency direction enforced by an automated test suite (`TestPilot.ArchitectureTests`):
+
+```
+Presentation (Cli)
+      ↓
+Application (analysis pipeline, built-in analyzers)
+      ↓
+Domain (models, zero external dependencies)
+      ↑
+Infrastructure / NUnit adapter / Reporting / Roslyn analyzers
+```
+
+`Domain` and `Application` never reference NUnit, Roslyn, Git, MSBuild, or any AI provider directly — those live in `Infrastructure` and the adapter/reporting/analyzer projects, isolated behind interfaces defined in `Domain`/`Abstractions`.
+
+```
+src/
+  TestPilot.Domain            Core models: TestSuite, TestCase, TestRun, Diagnostic, AnalysisResult, ...
+  TestPilot.Application        AnalysisPipeline, FlakyTestAnalyzer, SlowTestAnalyzer
+  TestPilot.Abstractions       Plugin contracts: ITestFrameworkAdapter, IAnalyzer, IReportGenerator, IHistoryStore
+  TestPilot.Infrastructure      History store, MSBuildWorkspace loader, git integration, Roslyn diagnostic mapping
+  TestPilot.Analyzers            Roslyn DiagnosticAnalyzers (TP0001, TP0002)
+  TestPilot.NUnit                NUnit result parsing + test discovery
+  TestPilot.Reporting.Console
+  TestPilot.Reporting.Json
+  TestPilot.Reporting.Markdown
+  TestPilot.Cli                   Composition root / CLI entry point
+
+tests/
+  TestPilot.Domain.Tests, TestPilot.Application.Tests, TestPilot.NUnit.Tests,
+  TestPilot.Infrastructure.Tests, TestPilot.Analyzers.Tests, TestPilot.Reporting.Tests,
+  TestPilot.ArchitectureTests, TestPilot.Cli.IntegrationTests
+```
+
+Building the solution (`dotnet build TestPilot.slnx`) and running the full test suite (`dotnet test TestPilot.slnx`) requires only the .NET 8 SDK.
 
 ---
 
-## Status
+## Roadmap
 
-🚧 **Early Development**
+**Done (V1):**
+- Core architecture, NUnit adapter, analysis pipeline, Roslyn analyzers, all three reporters, run history, real source discovery, basic git integration, configuration file.
 
-TestPilot.NET is currently in the architecture and planning stage.
+**Next:**
+- Test-impact analysis built on the existing `changed-files` primitive
+- Additional Roslyn analyzers (naming, shared state, duplicate tests, async usage)
+- HTML and SARIF reporters
+- xUnit and MSTest adapters
 
-The initial focus is on designing a clean, extensible foundation before implementing features.
+**Later:**
+- Optional AI-assisted insights (never required — everything above works without one)
+- IDE extensions (VS Code, Visual Studio, Rider)
+- Web dashboard
 
-Feedback, ideas, and architectural discussions are encouraged as the project evolves.
+---
+
+## Contributing
+
+Contributions, suggestions, feature requests, and bug reports are welcome. Formal contribution guidelines will be published as the project matures; for now, issues and PRs are the best way to get involved.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).

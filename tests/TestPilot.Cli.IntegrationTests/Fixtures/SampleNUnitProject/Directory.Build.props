@@ -1,0 +1,5 @@
+<Project>
+  <!-- Intentionally empty: isolates this fixture from the repo-wide Directory.Build.props
+       (TreatWarningsAsErrors, etc.), since it simulates an arbitrary external NUnit project
+       that TestPilot analyzes, not code held to this repo's own build standards. -->
+</Project>

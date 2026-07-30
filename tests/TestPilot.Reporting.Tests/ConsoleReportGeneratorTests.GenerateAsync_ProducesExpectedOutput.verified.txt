@@ -1,0 +1,11 @@
+﻿TestPilot.NET Analysis Report
+Suite: MyTests.dll
+
+Health Metrics:
+  Flakiness Score:   5.0 %
+  Average Duration:  00:00:01.2340000
+  Runs Analyzed:     10
+
+Diagnostics (2):
+  [WARNING] FLAKY001: Test failed intermittently across recent runs. (TestCase: MyNamespace.MyTests.Flaky)
+  [INFO] SLOW002: Test is slower than the suite average. (TestCase: MyNamespace.MyTests.Slow)

@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TestPilot.Domain\TestPilot.Domain.csproj" />
+    <ProjectReference Include="..\TestPilot.Abstractions\TestPilot.Abstractions.csproj" />
+    <ProjectReference Include="..\TestPilot.Analyzers\TestPilot.Analyzers.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
+    <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.6.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.6.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.10" />
+
+    <!-- MSBuildLocator must redirect these to the actual installed MSBuild toolset at
+         runtime, not the NuGet-restored copies, or assembly-version mismatches crash
+         MSBuildWorkspace. ExcludeAssets="runtime" + PrivateAssets="all" is the documented
+         Microsoft.Build.Locator requirement for this. -->
+    <PackageReference Include="Microsoft.Build.Framework" Version="17.14.8" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build" Version="17.14.8" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="System.Text.Json" Version="9.0.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- Microsoft.Build / Microsoft.Build.Framework below are compile-time-only reference
+         assemblies (ExcludeAssets="runtime") required by Microsoft.Build.Locator; they only
+         ship net461-era assets (NU1701) and the vulnerability advisory (NU1903) applies to
+         code that never actually runs here, since MSBuildLocator substitutes the real,
+         installed MSBuild toolset's assemblies at runtime instead. -->
+    <NoWarn>$(NoWarn);NU1701;NU1903</NoWarn>
+  </PropertyGroup>
+
+</Project>

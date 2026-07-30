@@ -1,0 +1,26 @@
+## .NET
+bin/
+obj/
+out/
+
+## Rider / VS / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+## Test results
+TestResults/
+*.trx
+
+## TestPilot's own local run-history store
+.testpilot/
+
+## Verify (snapshot testing) - received files are transient scratch output;
+## only *.verified.* files are the committed golden baseline.
+*.received.*
+
+## OS
+.DS_Store
+Thumbs.db

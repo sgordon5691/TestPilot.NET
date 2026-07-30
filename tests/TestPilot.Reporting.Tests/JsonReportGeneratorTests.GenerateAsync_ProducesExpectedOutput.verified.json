@@ -1,0 +1,25 @@
+﻿{
+  "suiteId": "MyTests.dll",
+  "diagnostics": [
+    {
+      "ruleId": "FLAKY001",
+      "severity": "warning",
+      "message": "Test failed intermittently across recent runs.",
+      "testCaseId": "MyNamespace.MyTests.Flaky",
+      "location": null
+    },
+    {
+      "ruleId": "SLOW002",
+      "severity": "info",
+      "message": "Test is slower than the suite average.",
+      "testCaseId": "MyNamespace.MyTests.Slow",
+      "location": null
+    }
+  ],
+  "metrics": {
+    "suiteId": "MyTests.dll",
+    "flakinessScore": 0.05,
+    "averageDuration": "00:00:01.2340000",
+    "totalRunsAnalyzed": 10
+  }
+}
