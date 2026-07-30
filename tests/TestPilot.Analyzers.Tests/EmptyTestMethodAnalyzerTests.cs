@@ -89,4 +89,70 @@ public class EmptyTestMethodAnalyzerTests
 
         await test.RunAsync();
     }
+
+    [Test]
+    public async Task EmptyXunitFactMethod_IsFlagged()
+    {
+        const string factAttributeStub = """
+            namespace Xunit
+            {
+                public class FactAttribute : System.Attribute { }
+            }
+            """;
+
+        const string source = """
+            namespace MyProject.Tests
+            {
+                public class CalculatorTests
+                {
+                    [Xunit.Fact]
+                    public void {|#0:Add_ReturnsSum|}()
+                    {
+                    }
+                }
+            }
+            """;
+
+        var test = CreateTest(source);
+        test.TestState.Sources.Add(factAttributeStub);
+        test.ExpectedDiagnostics.Add(
+            VerifyCS.Diagnostic(EmptyTestMethodAnalyzer.DiagnosticId)
+                .WithLocation(0)
+                .WithArguments("Add_ReturnsSum"));
+
+        await test.RunAsync();
+    }
+
+    [Test]
+    public async Task EmptyMSTestMethod_IsFlagged()
+    {
+        const string testMethodAttributeStub = """
+            namespace Microsoft.VisualStudio.TestTools.UnitTesting
+            {
+                public class TestMethodAttribute : System.Attribute { }
+            }
+            """;
+
+        const string source = """
+            namespace MyProject.Tests
+            {
+                public class CalculatorTests
+                {
+                    [Microsoft.VisualStudio.TestTools.UnitTesting.TestMethod]
+                    public void {|#0:Add_ReturnsSum|}()
+                    {
+                    }
+                }
+            }
+            """;
+
+        var test = CreateTest(source);
+        test.TestState.Sources.Add(testMethodAttributeStub);
+        test.ExpectedDiagnostics.Add(
+            VerifyCS.Diagnostic(EmptyTestMethodAnalyzer.DiagnosticId)
+                .WithLocation(0)
+                .WithArguments("Add_ReturnsSum"));
+
+        await test.RunAsync();
+    }
 }

@@ -2,7 +2,7 @@
 
 > **Making automated tests smarter.**
 
-TestPilot.NET is an open-source **test intelligence platform** for .NET that sits on top of your existing test framework (NUnit today; xUnit and MSTest planned) and tells you things your test runner won't: which tests are flaky, which are slow relative to the rest of your suite, and where your test *source* itself has quality problems like empty tests or `Thread.Sleep`-based waits.
+TestPilot.NET is an open-source **test intelligence platform** for .NET that sits on top of your existing test framework (NUnit, xUnit, or MSTest) and tells you things your test runner won't: which tests are flaky, which are slow relative to the rest of your suite, and where your test *source* itself has quality problems — empty tests, `Thread.Sleep`-based waits, undisposed bUnit contexts, hard-coded Playwright delays.
 
 It doesn't run your tests. It reads the results your framework already produces, optionally looks at your test project's source via Roslyn, and reports on the health of your suite.
 
@@ -10,7 +10,7 @@ It doesn't run your tests. It reads the results your framework already produces,
 
 ## Status: V1 available
 
-The core pipeline works end-to-end today: **parse NUnit results → analyze test health → report**, plus real Roslyn-based source analysis and basic git integration. See [What's in V1](#whats-in-v1) below for the exact feature list, and [Roadmap](#roadmap) for what's next.
+The core pipeline works end-to-end today: **parse test results → analyze test health → report**, across NUnit, xUnit, and MSTest, plus real Roslyn-based source analysis (including bUnit- and Playwright-aware diagnostics) and basic git integration. See [What's in V1](#whats-in-v1) below for the exact feature list, and [Roadmap](#roadmap) for what's next.
 
 ---
 
@@ -24,7 +24,7 @@ cd TestPilot.NET
 dotnet build TestPilot.slnx
 ```
 
-The repo includes a small sample NUnit project at `Test Projects/SampleApp.Tests` with a deliberate mix of a slow test, an empty test, and a flaky test, so you can see TestPilot do something interesting immediately:
+The repo includes sample projects under `Test Projects/` — one per framework/library TestPilot understands — each with the same deliberate mix of a slow test, an empty test, and a flaky test, so you can see TestPilot do something interesting immediately. Here's the NUnit one:
 
 ```bash
 # 1. Run the sample project's tests and produce an NUnit3 XML result file.
@@ -57,6 +57,30 @@ Run steps 1–2 a few more times in a row and you'll also see `FLAKY001` appear 
 
 Point it at your own NUnit project the same way — swap the paths for your own test project's `.csproj` and result file.
 
+### Other frameworks
+
+The other samples work the same way, just with `--framework` set and a TRX result (xUnit/MSTest emit TRX via `dotnet test --logger trx`, not NUnit3 XML):
+
+```bash
+# xUnit
+dotnet test "Test Projects/SampleApp.XUnit.Tests" --results-directory "Test Projects/SampleApp.XUnit.Tests" --logger "trx;LogFileName=result.trx"
+dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.XUnit.Tests/result.trx" --framework xunit --project "Test Projects/SampleApp.XUnit.Tests/SampleApp.XUnit.Tests.csproj"
+
+# MSTest
+dotnet test "Test Projects/SampleApp.MSTest.Tests" --results-directory "Test Projects/SampleApp.MSTest.Tests" --logger "trx;LogFileName=result.trx"
+dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.MSTest.Tests/result.trx" --framework mstest --project "Test Projects/SampleApp.MSTest.Tests/SampleApp.MSTest.Tests.csproj"
+
+# bUnit (NUnit-based) - also demonstrates the BUNIT0001 analyzer
+dotnet test "Test Projects/SampleApp.BUnit.Tests" --results-directory "Test Projects/SampleApp.BUnit.Tests" --logger "nunit;LogFilePath=result.xml"
+dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.BUnit.Tests/result.xml" --project "Test Projects/SampleApp.BUnit.Tests/SampleApp.BUnit.Tests.csproj"
+
+# Playwright (NUnit-based) - build first, then a one-time browser install; also demonstrates PW0001
+dotnet build "Test Projects/SampleApp.Playwright.Tests"
+powershell "Test Projects/SampleApp.Playwright.Tests/bin/Debug/net8.0/playwright.ps1" install chromium
+dotnet test "Test Projects/SampleApp.Playwright.Tests" --results-directory "Test Projects/SampleApp.Playwright.Tests" --logger "nunit;LogFilePath=result.xml"
+dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.Playwright.Tests/result.xml" --project "Test Projects/SampleApp.Playwright.Tests/SampleApp.Playwright.Tests.csproj"
+```
+
 ---
 
 ## Usage
@@ -64,16 +88,17 @@ Point it at your own NUnit project the same way — swap the paths for your own 
 ### `testpilot analyze`
 
 ```
-testpilot analyze <result-file> [--format console|json|markdown] [--output <path>] [--history-dir <dir>] [--project <csproj>]
+testpilot analyze <result-file> [--format console|json|markdown] [--output <path>] [--history-dir <dir>] [--project <csproj>] [--framework nunit|xunit|mstest]
 ```
 
 | Option | Description |
 |---|---|
-| `<result-file>` | Path to an NUnit3 XML result file (required). |
+| `<result-file>` | Path to a result file: NUnit3 XML for `--framework nunit` (default), TRX for `xunit`/`mstest`. Required. |
 | `--format` | `console` (default), `json`, or `markdown`. |
 | `--output` | Write the report to a file instead of stdout. |
 | `--history-dir` | Directory for TestPilot's local run-history store. Default: `.testpilot`. |
-| `--project` | Path to the test project's `.csproj`. Enables real Roslyn-based test discovery and the built-in Roslyn analyzers (`TP0001`, `TP0002`). Without it, TestPilot still runs the history-based analyzers (`FLAKY001`, `SLOW001`), just without source-level diagnostics. |
+| `--project` | Path to the test project's `.csproj`. Enables real Roslyn-based test discovery and TestPilot's built-in Roslyn analyzers. Without it, TestPilot still runs the history-based analyzers (`FLAKY001`, `SLOW001`), just without source-level diagnostics. |
+| `--framework` | `nunit` (default), `xunit`, or `mstest` — which adapter parses `<result-file>` and discovers tests in `--project`. |
 
 ### `testpilot changed-files`
 
@@ -91,7 +116,8 @@ Drop a `testpilot.json` in your working directory to set defaults instead of rep
 {
   "format": "markdown",
   "historyDirectory": ".testpilot",
-  "project": "MyProject.Tests/MyProject.Tests.csproj"
+  "project": "MyProject.Tests/MyProject.Tests.csproj",
+  "framework": "xunit"
 }
 ```
 
@@ -99,33 +125,37 @@ CLI flags always override `testpilot.json`, which overrides the built-in default
 
 ### Diagnostics reference
 
+All of TestPilot's own Roslyn analyzers run together against whatever `--project` you point at — each only reports when its target library is actually used, so there's no cost for projects that don't reference bUnit or Playwright.
+
 | Rule ID | Source | What it flags |
 |---|---|---|
 | `FLAKY001` | Application analyzer | A test with both passing and failing outcomes across recorded history. |
 | `SLOW001` | Application analyzer | A test averaging more than 3x the suite's own average duration. |
-| `TP0001` | Roslyn analyzer | A `[Test]`-attributed method with an empty body. |
+| `TP0001` | Roslyn analyzer | A test method (`[Test]`/`[Fact]`/`[TestMethod]`) with an empty body. |
 | `TP0002` | Roslyn analyzer | A call to `Thread.Sleep` in test code. |
+| `BUNIT0001` | Roslyn analyzer (bUnit) | A local bUnit context (`BunitContext`/`TestContext`) created without `using`. |
+| `PW0001` | Roslyn analyzer (Playwright) | A hard-coded `Task.Delay` inside a method with an `IPage` parameter, instead of Playwright's auto-waiting. |
 
 ---
 
 ## What's in V1
 
-- **NUnit adapter** — streaming NUnit3 XML result parsing; Roslyn-based discovery of `[Test]`-attributed methods.
+- **Three framework adapters** — NUnit (streaming NUnit3 XML), xUnit and MSTest (shared streaming TRX reader) — all with Roslyn-based test discovery (`[Test]`/`[Fact]`/`[TestMethod]`).
 - **Analysis pipeline** — pluggable `IAnalyzer` pipeline; ships `FLAKY001` and `SLOW001`.
-- **Roslyn analyzers** — `TP0001` (empty test) and `TP0002` (`Thread.Sleep` usage), runnable both by TestPilot's own CLI and as a normal analyzer package in an IDE/build.
+- **Roslyn analyzers** — `TP0001` (empty test, multi-framework) and `TP0002` (`Thread.Sleep` usage), plus opt-in-flavored `BUNIT0001` (bUnit) and `PW0001` (Playwright) — all runnable both by TestPilot's own CLI and as normal analyzer packages in an IDE/build.
 - **Reporting** — Console, JSON, and Markdown report generators.
 - **Run history** — local, append-only JSON-Lines store (`.testpilot/history/`) so flaky/slow detection improves as you accumulate runs.
 - **Real source discovery** — `--project` loads your test project via MSBuildWorkspace for genuine Roslyn-based analysis, not just result-file parsing.
 - **Git integration (basic)** — `changed-files` lists what changed since a ref, via LibGit2Sharp.
-- **Configuration** — `testpilot.json` for repo-committed defaults.
+- **Configuration** — `testpilot.json` for repo-committed defaults, including a `--framework` default.
 
 ### Not yet built
 
-- xUnit / MSTest adapters
 - HTML / SARIF reporters
 - Test-impact analysis (mapping changed files to affected tests)
 - AI-assisted insights
 - Additional Roslyn analyzers (poor naming, shared mutable state, duplicate tests, improper async usage, etc.)
+- A plugin system for selectively loading analyzer packages — right now all built-in analyzers (including bUnit/Playwright) run together regardless of which libraries a project uses; harmless since each only fires when its target symbols are present, but not yet configurable
 
 ---
 
@@ -140,28 +170,33 @@ Application (analysis pipeline, built-in analyzers)
       ↓
 Domain (models, zero external dependencies)
       ↑
-Infrastructure / NUnit adapter / Reporting / Roslyn analyzers
+Infrastructure / framework adapters / Reporting / Roslyn analyzers
 ```
 
-`Domain` and `Application` never reference NUnit, Roslyn, Git, MSBuild, or any AI provider directly — those live in `Infrastructure` and the adapter/reporting/analyzer projects, isolated behind interfaces defined in `Domain`/`Abstractions`.
+`Domain` and `Application` never reference NUnit, xUnit, MSTest, Roslyn, Git, MSBuild, or any AI provider directly — those live in `Infrastructure` and the adapter/reporting/analyzer projects, isolated behind interfaces defined in `Domain`/`Abstractions`.
 
 ```
 src/
-  TestPilot.Domain            Core models: TestSuite, TestCase, TestRun, Diagnostic, AnalysisResult, ...
-  TestPilot.Application        AnalysisPipeline, FlakyTestAnalyzer, SlowTestAnalyzer
-  TestPilot.Abstractions       Plugin contracts: ITestFrameworkAdapter, IAnalyzer, IReportGenerator, IHistoryStore
-  TestPilot.Infrastructure      History store, MSBuildWorkspace loader, git integration, Roslyn diagnostic mapping
-  TestPilot.Analyzers            Roslyn DiagnosticAnalyzers (TP0001, TP0002)
-  TestPilot.NUnit                NUnit result parsing + test discovery
+  TestPilot.Domain               Core models: TestSuite, TestCase, TestRun, Diagnostic, AnalysisResult, ...
+  TestPilot.Application           AnalysisPipeline, FlakyTestAnalyzer, SlowTestAnalyzer
+  TestPilot.Abstractions          Plugin contracts: ITestFrameworkAdapter, IAnalyzer, IReportGenerator, IHistoryStore
+  TestPilot.Infrastructure         History store, MSBuildWorkspace loader, git integration, Roslyn diagnostic mapping/running
+  TestPilot.Analyzers               Roslyn DiagnosticAnalyzers: TP0001, TP0002 (framework-agnostic)
+  TestPilot.Analyzers.BUnit          Roslyn DiagnosticAnalyzer: BUNIT0001
+  TestPilot.Analyzers.Playwright     Roslyn DiagnosticAnalyzer: PW0001
+  TestPilot.NUnit                   NUnit3 XML result parsing + test discovery
+  TestPilot.XUnit                   xUnit test discovery ([Fact]) + TRX result parsing
+  TestPilot.MSTest                  MSTest test discovery ([TestMethod]) + TRX result parsing
+  TestPilot.Trx                      Shared streaming TRX reader used by XUnit and MSTest adapters
   TestPilot.Reporting.Console
   TestPilot.Reporting.Json
   TestPilot.Reporting.Markdown
-  TestPilot.Cli                   Composition root / CLI entry point
+  TestPilot.Cli                       Composition root / CLI entry point
 
 tests/
-  TestPilot.Domain.Tests, TestPilot.Application.Tests, TestPilot.NUnit.Tests,
-  TestPilot.Infrastructure.Tests, TestPilot.Analyzers.Tests, TestPilot.Reporting.Tests,
-  TestPilot.ArchitectureTests, TestPilot.Cli.IntegrationTests
+  One *.Tests project per src/ project above, plus:
+  TestPilot.ArchitectureTests      Enforces the dependency directions shown above
+  TestPilot.Cli.IntegrationTests   Spawns the real built Cli against a committed sample project
 ```
 
 Building the solution (`dotnet build TestPilot.slnx`) and running the full test suite (`dotnet test TestPilot.slnx`) requires only the .NET 8 SDK.
@@ -171,13 +206,13 @@ Building the solution (`dotnet build TestPilot.slnx`) and running the full test 
 ## Roadmap
 
 **Done (V1):**
-- Core architecture, NUnit adapter, analysis pipeline, Roslyn analyzers, all three reporters, run history, real source discovery, basic git integration, configuration file.
+- Core architecture, NUnit/xUnit/MSTest adapters, analysis pipeline, Roslyn analyzers (including bUnit- and Playwright-aware ones), all three reporters, run history, real source discovery, basic git integration, configuration file.
 
 **Next:**
 - Test-impact analysis built on the existing `changed-files` primitive
 - Additional Roslyn analyzers (naming, shared state, duplicate tests, async usage)
 - HTML and SARIF reporters
-- xUnit and MSTest adapters
+- A plugin system for selectively loading analyzer packages
 
 **Later:**
 - Optional AI-assisted insights (never required — everything above works without one)

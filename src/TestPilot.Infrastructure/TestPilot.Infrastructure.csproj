@@ -4,6 +4,8 @@
     <ProjectReference Include="..\TestPilot.Domain\TestPilot.Domain.csproj" />
     <ProjectReference Include="..\TestPilot.Abstractions\TestPilot.Abstractions.csproj" />
     <ProjectReference Include="..\TestPilot.Analyzers\TestPilot.Analyzers.csproj" />
+    <ProjectReference Include="..\TestPilot.Analyzers.BUnit\TestPilot.Analyzers.BUnit.csproj" />
+    <ProjectReference Include="..\TestPilot.Analyzers.Playwright\TestPilot.Analyzers.Playwright.csproj" />
   </ItemGroup>
 
   <ItemGroup>

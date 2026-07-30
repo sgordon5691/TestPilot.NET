@@ -48,6 +48,12 @@ internal static class AnalyzeCommand
                 + "are omitted.",
         };
 
+        var frameworkOption = new Option<string?>("--framework")
+        {
+            Description = "Test framework the result file came from: nunit, xunit, or mstest. Falls "
+                + "back to testpilot.json, then \"nunit\", when omitted.",
+        };
+
         var command = new Command("analyze", "Parse an NUnit result file, analyze test health, and produce a report.")
         {
             resultFileArgument,
@@ -55,6 +61,7 @@ internal static class AnalyzeCommand
             outputOption,
             historyDirOption,
             projectOption,
+            frameworkOption,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
@@ -64,8 +71,9 @@ internal static class AnalyzeCommand
             var output = parseResult.GetValue(outputOption);
             var historyDir = parseResult.GetValue(historyDirOption);
             var project = parseResult.GetValue(projectOption);
+            var framework = parseResult.GetValue(frameworkOption);
 
-            return await RunAsync(services, resultFile, format, output, historyDir, project, cancellationToken);
+            return await RunAsync(services, resultFile, format, output, historyDir, project, framework, cancellationToken);
         });
 
         return command;
@@ -78,6 +86,7 @@ internal static class AnalyzeCommand
         FileInfo? output,
         string? historyDirFromCli,
         FileInfo? projectFromCli,
+        string? frameworkFromCli,
         CancellationToken cancellationToken)
     {
         var configuredOptions = services.GetRequiredService<IOptions<TestPilotOptions>>().Value;
@@ -85,6 +94,7 @@ internal static class AnalyzeCommand
         var format = formatFromCli ?? configuredOptions.Format ?? "console";
         var historyDir = historyDirFromCli ?? configuredOptions.HistoryDirectory;
         var project = projectFromCli ?? (configuredOptions.Project is { } configuredProject ? new FileInfo(configuredProject) : null);
+        var framework = frameworkFromCli ?? configuredOptions.Framework ?? "nunit";
 
         var reportGenerator = services.GetServices<IReportGenerator>()
             .FirstOrDefault(g => string.Equals(g.Format, format, StringComparison.OrdinalIgnoreCase));
@@ -95,7 +105,14 @@ internal static class AnalyzeCommand
             return 1;
         }
 
-        var adapter = services.GetRequiredService<ITestFrameworkAdapter>();
+        var adapter = services.GetServices<ITestFrameworkAdapter>()
+            .FirstOrDefault(a => string.Equals(a.FrameworkName, framework, StringComparison.OrdinalIgnoreCase));
+
+        if (adapter is null)
+        {
+            await Console.Error.WriteLineAsync($"Unknown test framework '{framework}'. Expected nunit, xunit, or mstest.");
+            return 1;
+        }
 
         await using var inputStream = resultFile.OpenRead();
         var run = await adapter.ParseResultsAsync(inputStream, cancellationToken);

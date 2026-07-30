@@ -8,13 +8,19 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace TestPilot.Analyzers;
 
 /// <summary>
-/// Flags NUnit <c>[Test]</c>-attributed methods with an empty body - they compile and
-/// "pass" while verifying nothing, which is a common way for a test to silently rot.
+/// Flags test-attributed methods (NUnit <c>[Test]</c>, xUnit <c>[Fact]</c>, MSTest
+/// <c>[TestMethod]</c>) with an empty body - they compile and "pass" while verifying
+/// nothing, which is a common way for a test to silently rot.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class EmptyTestMethodAnalyzer : DiagnosticAnalyzer
 {
     public const string DiagnosticId = "TP0001";
+
+    private static readonly ImmutableArray<string> TestAttributeFullNames = ImmutableArray.Create(
+        "NUnit.Framework.TestAttribute",
+        "Xunit.FactAttribute",
+        "Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute");
 
     private static readonly DiagnosticDescriptor Rule = new(
         DiagnosticId,
@@ -50,7 +56,7 @@ public sealed class EmptyTestMethodAnalyzer : DiagnosticAnalyzer
         }
 
         var isTest = methodSymbol.GetAttributes()
-            .Any(a => a.AttributeClass?.ToDisplayString() == "NUnit.Framework.TestAttribute");
+            .Any(a => a.AttributeClass is { } attributeClass && TestAttributeFullNames.Contains(attributeClass.ToDisplayString()));
 
         if (!isTest)
         {

@@ -9,6 +9,8 @@
     <ProjectReference Include="..\TestPilot.Reporting.Console\TestPilot.Reporting.Console.csproj" />
     <ProjectReference Include="..\TestPilot.Reporting.Json\TestPilot.Reporting.Json.csproj" />
     <ProjectReference Include="..\TestPilot.Reporting.Markdown\TestPilot.Reporting.Markdown.csproj" />
+    <ProjectReference Include="..\TestPilot.XUnit\TestPilot.XUnit.csproj" />
+    <ProjectReference Include="..\TestPilot.MSTest\TestPilot.MSTest.csproj" />
   </ItemGroup>
 
   <ItemGroup>

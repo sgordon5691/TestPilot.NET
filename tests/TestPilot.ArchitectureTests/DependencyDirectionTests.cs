@@ -11,7 +11,12 @@ public class DependencyDirectionTests
     [
         "TestPilot.Infrastructure",
         "TestPilot.NUnit",
+        "TestPilot.XUnit",
+        "TestPilot.MSTest",
+        "TestPilot.Trx",
         "TestPilot.Analyzers",
+        "TestPilot.Analyzers.BUnit",
+        "TestPilot.Analyzers.Playwright",
         "TestPilot.Reporting",
         "TestPilot.Cli",
     ];

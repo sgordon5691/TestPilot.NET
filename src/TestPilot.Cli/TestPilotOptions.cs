@@ -11,4 +11,6 @@ public sealed class TestPilotOptions
     public string? HistoryDirectory { get; set; }
 
     public string? Project { get; set; }
+
+    public string? Framework { get; set; }
 }
