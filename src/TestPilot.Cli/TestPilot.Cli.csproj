@@ -6,9 +6,7 @@
     <ProjectReference Include="..\TestPilot.Abstractions\TestPilot.Abstractions.csproj" />
     <ProjectReference Include="..\TestPilot.Infrastructure\TestPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\TestPilot.NUnit\TestPilot.NUnit.csproj" />
-    <ProjectReference Include="..\TestPilot.Reporting.Console\TestPilot.Reporting.Console.csproj" />
-    <ProjectReference Include="..\TestPilot.Reporting.Json\TestPilot.Reporting.Json.csproj" />
-    <ProjectReference Include="..\TestPilot.Reporting.Markdown\TestPilot.Reporting.Markdown.csproj" />
+    <ProjectReference Include="..\TestPilot.Reporting\TestPilot.Reporting.csproj" />
     <ProjectReference Include="..\TestPilot.XUnit\TestPilot.XUnit.csproj" />
     <ProjectReference Include="..\TestPilot.MSTest\TestPilot.MSTest.csproj" />
   </ItemGroup>

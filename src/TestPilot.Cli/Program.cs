@@ -7,9 +7,7 @@ using TestPilot.Cli;
 using TestPilot.Infrastructure;
 using TestPilot.MSTest;
 using TestPilot.NUnit;
-using TestPilot.Reporting.Console;
-using TestPilot.Reporting.Json;
-using TestPilot.Reporting.Markdown;
+using TestPilot.Reporting;
 using TestPilot.XUnit;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -21,9 +19,7 @@ builder.Services.AddTestPilotInfrastructure();
 builder.Services.AddTestPilotNUnit();
 builder.Services.AddTestPilotXUnit();
 builder.Services.AddTestPilotMSTest();
-builder.Services.AddTestPilotConsoleReporting();
-builder.Services.AddTestPilotJsonReporting();
-builder.Services.AddTestPilotMarkdownReporting();
+builder.Services.AddTestPilotReporting();
 
 using var host = builder.Build();
 

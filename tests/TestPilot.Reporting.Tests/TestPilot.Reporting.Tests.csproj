@@ -21,9 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TestPilot.Domain\TestPilot.Domain.csproj" />
     <ProjectReference Include="..\..\src\TestPilot.Abstractions\TestPilot.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\TestPilot.Reporting.Console\TestPilot.Reporting.Console.csproj" />
-    <ProjectReference Include="..\..\src\TestPilot.Reporting.Json\TestPilot.Reporting.Json.csproj" />
-    <ProjectReference Include="..\..\src\TestPilot.Reporting.Markdown\TestPilot.Reporting.Markdown.csproj" />
+    <ProjectReference Include="..\..\src\TestPilot.Reporting\TestPilot.Reporting.csproj" />
   </ItemGroup>
 
 </Project>

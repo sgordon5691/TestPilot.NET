@@ -10,9 +10,7 @@
     <Project Path="src/TestPilot.Infrastructure/TestPilot.Infrastructure.csproj" />
     <Project Path="src/TestPilot.MSTest/TestPilot.MSTest.csproj" />
     <Project Path="src/TestPilot.NUnit/TestPilot.NUnit.csproj" />
-    <Project Path="src/TestPilot.Reporting.Console/TestPilot.Reporting.Console.csproj" />
-    <Project Path="src/TestPilot.Reporting.Json/TestPilot.Reporting.Json.csproj" />
-    <Project Path="src/TestPilot.Reporting.Markdown/TestPilot.Reporting.Markdown.csproj" />
+    <Project Path="src/TestPilot.Reporting/TestPilot.Reporting.csproj" />
     <Project Path="src/TestPilot.Trx/TestPilot.Trx.csproj" />
     <Project Path="src/TestPilot.XUnit/TestPilot.XUnit.csproj" />
   </Folder>

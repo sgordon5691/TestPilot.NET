@@ -110,18 +110,49 @@ Lists files changed since a given git ref (commit SHA, branch, tag), including u
 
 ### Configuration file
 
-Drop a `testpilot.json` in your working directory to set defaults instead of repeating flags:
+Drop a `testpilot.json` in your working directory to set defaults instead of repeating flags. Every field is optional — set only the ones you want to stop repeating on the command line, and any field omitted here falls back to its built-in default or to whatever you pass on the CLI.
+
+CLI flags always override `testpilot.json`, which overrides the built-in defaults.
+
+**Just pin the project and framework** (the two flags you'd otherwise type on every run):
 
 ```json
 {
-  "format": "markdown",
-  "historyDirectory": ".testpilot",
   "project": "MyProject.Tests/MyProject.Tests.csproj",
   "framework": "xunit"
 }
 ```
 
-CLI flags always override `testpilot.json`, which overrides the built-in defaults.
+```bash
+# --project and --framework now come from testpilot.json
+dotnet run --project src/TestPilot.Cli -- analyze result.trx
+```
+
+**CI pipeline defaulting to a Markdown report**, with history kept outside the repo checkout (still pass `--output` on the command line — it's not a config field):
+
+```json
+{
+  "format": "markdown",
+  "historyDirectory": "/var/cache/testpilot-history"
+}
+```
+
+**Minimal — just redirect run history** (e.g. a monorepo where each package needs its own history store), leaving `--project`/`--framework`/`--format` as CLI flags since they differ per invocation:
+
+```json
+{
+  "historyDirectory": ".testpilot/my-package"
+}
+```
+
+| Field | Equivalent flag | Default if omitted |
+|---|---|---|
+| `format` | `--format` | `console` |
+| `historyDirectory` | `--history-dir` | `.testpilot` |
+| `project` | `--project` | none (source-level diagnostics skipped) |
+| `framework` | `--framework` | `nunit` |
+
+`--output` has no `testpilot.json` equivalent — it's always passed on the command line.
 
 ### Diagnostics reference
 
@@ -188,9 +219,7 @@ src/
   TestPilot.XUnit                   xUnit test discovery ([Fact]) + TRX result parsing
   TestPilot.MSTest                  MSTest test discovery ([TestMethod]) + TRX result parsing
   TestPilot.Trx                      Shared streaming TRX reader used by XUnit and MSTest adapters
-  TestPilot.Reporting.Console
-  TestPilot.Reporting.Json
-  TestPilot.Reporting.Markdown
+  TestPilot.Reporting                Console/, Json/, and Markdown/ report generators
   TestPilot.Cli                       Composition root / CLI entry point
 
 tests/
