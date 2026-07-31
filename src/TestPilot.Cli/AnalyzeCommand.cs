@@ -25,7 +25,7 @@ internal static class AnalyzeCommand
 
         var formatOption = new Option<string?>("--format")
         {
-            Description = "Report format: console, json, or markdown. Falls back to testpilot.json, "
+            Description = "Report format: console, json, markdown, sarif, or html. Falls back to testpilot.json, "
                 + "then \"console\", when omitted.",
         };
 
@@ -101,7 +101,7 @@ internal static class AnalyzeCommand
 
         if (reportGenerator is null)
         {
-            await Console.Error.WriteLineAsync($"Unknown report format '{format}'. Expected console, json, or markdown.");
+            await Console.Error.WriteLineAsync($"Unknown report format '{format}'. Expected console, json, markdown, sarif, or html.");
             return 1;
         }
 

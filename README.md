@@ -88,13 +88,13 @@ dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.Playw
 ### `testpilot analyze`
 
 ```
-testpilot analyze <result-file> [--format console|json|markdown] [--output <path>] [--history-dir <dir>] [--project <csproj>] [--framework nunit|xunit|mstest]
+testpilot analyze <result-file> [--format console|json|markdown|sarif|html] [--output <path>] [--history-dir <dir>] [--project <csproj>] [--framework nunit|xunit|mstest]
 ```
 
 | Option | Description |
 |---|---|
 | `<result-file>` | Path to a result file: NUnit3 XML for `--framework nunit` (default), TRX for `xunit`/`mstest`. Required. |
-| `--format` | `console` (default), `json`, or `markdown`. |
+| `--format` | `console` (default), `json`, `markdown`, `sarif`, or `html`. `sarif` emits [SARIF 2.1.0](https://sarifweb.azurewebsites.net/), the format GitHub Code Scanning (`upload-sarif`) and most other CI security/quality dashboards consume, so diagnostics show up as inline PR annotations instead of only in a standalone report. `html` is a single self-contained page (light/dark aware) for sharing a report without a CI dashboard. |
 | `--output` | Write the report to a file instead of stdout. |
 | `--history-dir` | Directory for TestPilot's local run-history store. Default: `.testpilot`. |
 | `--project` | Path to the test project's `.csproj`. Enables real Roslyn-based test discovery and TestPilot's built-in Roslyn analyzers. Without it, TestPilot still runs the history-based analyzers (`FLAKY001`, `SLOW001`), just without source-level diagnostics. |
@@ -182,7 +182,6 @@ All of TestPilot's own Roslyn analyzers run together against whatever `--project
 
 ### Not yet built
 
-- HTML / SARIF reporters
 - Test-impact analysis (mapping changed files to affected tests)
 - AI-assisted insights
 - Additional Roslyn analyzers (poor naming, shared mutable state, duplicate tests, improper async usage, etc.)
@@ -219,7 +218,7 @@ src/
   TestPilot.XUnit                   xUnit test discovery ([Fact]) + TRX result parsing
   TestPilot.MSTest                  MSTest test discovery ([TestMethod]) + TRX result parsing
   TestPilot.Trx                      Shared streaming TRX reader used by XUnit and MSTest adapters
-  TestPilot.Reporting                Console/, Json/, and Markdown/ report generators
+  TestPilot.Reporting                Console/, Json/, Markdown/, Sarif/, and Html/ report generators
   TestPilot.Cli                       Composition root / CLI entry point
 
 tests/
@@ -237,10 +236,13 @@ Building the solution (`dotnet build TestPilot.slnx`) and running the full test 
 **Done (V1):**
 - Core architecture, NUnit/xUnit/MSTest adapters, analysis pipeline, Roslyn analyzers (including bUnit- and Playwright-aware ones), all three reporters, run history, real source discovery, basic git integration, configuration file.
 
+**Done (since v1.0.0):**
+- SARIF reporter, for GitHub Code Scanning and other SARIF-consuming CI dashboards
+- HTML reporter, for sharing a report without a CI dashboard
+
 **Next:**
 - Test-impact analysis built on the existing `changed-files` primitive
 - Additional Roslyn analyzers (naming, shared state, duplicate tests, async usage)
-- HTML and SARIF reporters
 - A plugin system for selectively loading analyzer packages
 
 **Later:**

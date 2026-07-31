@@ -1,0 +1,41 @@
+﻿{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TestPilot.NET",
+          "informationUri": "https://github.com/sgordon5691/TestPilot.NET",
+          "rules": [
+            {
+              "id": "FLAKY001",
+              "shortDescription": {
+                "text": "A test with both passing and failing outcomes across recorded history."
+              }
+            },
+            {
+              "id": "SLOW002"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "FLAKY001",
+          "level": "warning",
+          "message": {
+            "text": "Test failed intermittently across recent runs."
+          }
+        },
+        {
+          "ruleId": "SLOW002",
+          "level": "note",
+          "message": {
+            "text": "Test is slower than the suite average."
+          }
+        }
+      ]
+    }
+  ]
+}

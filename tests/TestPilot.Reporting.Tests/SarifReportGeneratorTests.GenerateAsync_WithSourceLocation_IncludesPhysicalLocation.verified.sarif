@@ -1,0 +1,43 @@
+﻿{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TestPilot.NET",
+          "informationUri": "https://github.com/sgordon5691/TestPilot.NET",
+          "rules": [
+            {
+              "id": "TP0001",
+              "shortDescription": {
+                "text": "A test method has an empty body and does not verify anything."
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "TP0001",
+          "level": "warning",
+          "message": {
+            "text": "Test method \u0027NotImplementedYet\u0027 has an empty body and does not verify anything"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "C:/repo/MyTests/CalculatorTests.cs"
+                },
+                "region": {
+                  "startLine": 42
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

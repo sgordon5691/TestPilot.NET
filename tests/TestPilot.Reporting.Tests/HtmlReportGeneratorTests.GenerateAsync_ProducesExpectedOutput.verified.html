@@ -1,0 +1,41 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TestPilot.NET Analysis Report - MyTests.dll</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; background: #ffffff; }
+  table { border-collapse: collapse; margin-bottom: 1.5rem; }
+  th, td { border: 1px solid #ccc; padding: 0.4rem 0.8rem; text-align: left; }
+  th { background: #f0f0f0; }
+  .severity-error { background: #fde8e8; }
+  .severity-warning { background: #fff8e1; }
+
+  @media (prefers-color-scheme: dark) {
+    body { color: #e8e8e8; background: #1a1a1a; }
+    th, td { border-color: #444; }
+    th { background: #2a2a2a; }
+    .severity-error { background: #4a2020; color: #ffd7d7; }
+    .severity-warning { background: #4a3d10; color: #ffe9a8; }
+  }
+</style>
+</head>
+<body>
+<h1>TestPilot.NET Analysis Report</h1>
+<p><strong>Suite:</strong> MyTests.dll</p>
+<h2>Health Metrics</h2>
+<table>
+<tr><th>Metric</th><th>Value</th></tr>
+<tr><td>Flakiness Score</td><td>5.0 %</td></tr>
+<tr><td>Average Duration</td><td>00:00:01.2340000</td></tr>
+<tr><td>Runs Analyzed</td><td>10</td></tr>
+</table>
+<h2>Diagnostics (2)</h2>
+<table>
+<tr><th>Severity</th><th>Rule</th><th>Test Case</th><th>Message</th></tr>
+<tr class="severity-warning"><td>Warning</td><td>FLAKY001</td><td>MyNamespace.MyTests.Flaky</td><td>Test failed intermittently across recent runs.</td></tr>
+<tr class="severity-info"><td>Info</td><td>SLOW002</td><td>MyNamespace.MyTests.Slow</td><td>Test is slower than the suite average.</td></tr>
+</table>
+</body>
+</html>

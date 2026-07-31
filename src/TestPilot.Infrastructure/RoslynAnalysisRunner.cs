@@ -28,6 +28,6 @@ public static class RoslynAnalysisRunner
         var compilationWithAnalyzers = compilation.WithAnalyzers(Analyzers, options: null);
         var diagnostics = await compilationWithAnalyzers.GetAnalyzerDiagnosticsAsync(cancellationToken);
 
-        return diagnostics.Select(RoslynDiagnosticMapper.ToDomainDiagnostic).ToList();
+        return diagnostics.Select(d => RoslynDiagnosticMapper.ToDomainDiagnostic(d, compilation)).ToList();
     }
 }
