@@ -106,7 +106,24 @@ testpilot analyze <result-file> [--format console|json|markdown|sarif|html] [--o
 testpilot changed-files --since <ref> [--repo <path>]
 ```
 
-Lists files changed since a given git ref (commit SHA, branch, tag), including uncommitted changes — the building block for future test-impact analysis (not implemented yet).
+Lists files changed since a given git ref (commit SHA, branch, tag), including uncommitted changes — the building block `testpilot impacted-tests` (below) uses for test-impact analysis.
+
+### `testpilot impacted-tests`
+
+```
+testpilot impacted-tests --since <ref> [--project <csproj>] [--framework nunit|xunit|mstest] [--repo <path>]
+```
+
+Prints the fully-qualified names of tests actually affected by what changed since `<ref>`, one per line — pipeable straight into `dotnet test --filter "FullyQualifiedName=A|FullyQualifiedName=B"`. A test is impacted if it's declared in a changed file, or if it transitively calls or references (any depth, via real Roslyn call-graph analysis) a method, property, field, or type declared in one.
+
+| Option | Description |
+|---|---|
+| `--since` | Git ref (commit SHA, branch, tag) to diff against. Required. |
+| `--project` | Path to the test project's `.csproj`. Required (falls back to `testpilot.json`). |
+| `--framework` | `nunit` (default), `xunit`, or `mstest`. Falls back to `testpilot.json`. |
+| `--repo` | Path within the git repository. Default: current directory. |
+
+Impact is currently scoped to a single project — changes in a separately-referenced production project aren't seen (a solution-wide follow-up is possible future work). Since git reports changed *files*, not changed *lines*, impact is file-granular: if a test's own file changes, every test in that file is reported as impacted, even if only one of them was actually touched.
 
 ### Configuration file
 
@@ -164,6 +181,10 @@ All of TestPilot's own Roslyn analyzers run together against whatever `--project
 | `SLOW001` | Application analyzer | A test averaging more than 3x the suite's own average duration. |
 | `TP0001` | Roslyn analyzer | A test method (`[Test]`/`[Fact]`/`[TestMethod]`) with an empty body. |
 | `TP0002` | Roslyn analyzer | A call to `Thread.Sleep` in test code. |
+| `TP0003` | Roslyn analyzer | A test method named with a generic placeholder like `Test`, `Test1`, `Test12`. |
+| `TP0004` | Roslyn analyzer | A `static` field in a test class that's neither `readonly` nor `const` — shared mutable state between tests. |
+| `TP0005` | Roslyn analyzer | A test method with the same body as an earlier test method in the same class. |
+| `TP0006` | Roslyn analyzer | A test method declared `async void` instead of `async Task`. |
 | `BUNIT0001` | Roslyn analyzer (bUnit) | A local bUnit context (`BunitContext`/`TestContext`) created without `using`. |
 | `PW0001` | Roslyn analyzer (Playwright) | A hard-coded `Task.Delay` inside a method with an `IPage` parameter, instead of Playwright's auto-waiting. |
 
@@ -182,7 +203,6 @@ All of TestPilot's own Roslyn analyzers run together against whatever `--project
 
 ### Not yet built
 
-- Test-impact analysis (mapping changed files to affected tests)
 - AI-assisted insights
 - Additional Roslyn analyzers (poor naming, shared mutable state, duplicate tests, improper async usage, etc.)
 - A plugin system for selectively loading analyzer packages — right now all built-in analyzers (including bUnit/Playwright) run together regardless of which libraries a project uses; harmless since each only fires when its target symbols are present, but not yet configurable
@@ -239,10 +259,11 @@ Building the solution (`dotnet build TestPilot.slnx`) and running the full test 
 **Done (since v1.0.0):**
 - SARIF reporter, for GitHub Code Scanning and other SARIF-consuming CI dashboards
 - HTML reporter, for sharing a report without a CI dashboard
+- Test-impact analysis (`testpilot impacted-tests`) built on the `changed-files` primitive, using real Roslyn call-graph analysis, single-project scope for now
+- Four more Roslyn analyzers: `TP0003` (non-descriptive test name), `TP0004` (shared mutable state), `TP0005` (duplicate test bodies), `TP0006` (`async void` test methods)
 
 **Next:**
-- Test-impact analysis built on the existing `changed-files` primitive
-- Additional Roslyn analyzers (naming, shared state, duplicate tests, async usage)
+- Solution-wide / cross-project test-impact analysis
 - A plugin system for selectively loading analyzer packages
 
 **Later:**

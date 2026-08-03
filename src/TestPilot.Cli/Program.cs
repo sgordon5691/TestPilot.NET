@@ -26,5 +26,6 @@ using var host = builder.Build();
 var rootCommand = new RootCommand("TestPilot.NET - a test intelligence platform for .NET.");
 rootCommand.Subcommands.Add(AnalyzeCommand.Create(host.Services));
 rootCommand.Subcommands.Add(ChangedFilesCommand.Create());
+rootCommand.Subcommands.Add(ImpactedTestsCommand.Create(host.Services));
 
 return await rootCommand.Parse(args).InvokeAsync();

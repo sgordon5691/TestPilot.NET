@@ -53,6 +53,10 @@ public class AnalyzeCommandIntegrationTests
         Assert.That(exitCode, Is.EqualTo(0), stdErr);
         Assert.That(stdOut, Does.Contain("TP0001"), "empty-test Roslyn analyzer diagnostic missing");
         Assert.That(stdOut, Does.Contain("TP0002"), "Thread.Sleep Roslyn analyzer diagnostic missing");
+        Assert.That(stdOut, Does.Contain("TP0003"), "non-descriptive-name Roslyn analyzer diagnostic missing");
+        Assert.That(stdOut, Does.Contain("TP0004"), "shared-mutable-state Roslyn analyzer diagnostic missing");
+        Assert.That(stdOut, Does.Contain("TP0005"), "duplicate-test Roslyn analyzer diagnostic missing");
+        Assert.That(stdOut, Does.Contain("TP0006"), "async-void-test Roslyn analyzer diagnostic missing");
         Assert.That(stdOut, Does.Contain("SLOW001"), "slow-test Application analyzer diagnostic missing");
         Assert.That(stdOut, Does.Contain("Runs Analyzed:     1"));
     }

@@ -180,7 +180,7 @@ internal static class AnalyzeCommand
             Id = suiteId,
             Name = suiteId,
             TestCases = testCaseIds
-                .Select(id => new TestCase { Id = id, Name = id, FullyQualifiedName = id })
+                .Select(id => new TestCase { Id = id, Name = id, FullyQualifiedName = id, FilePath = string.Empty })
                 .ToList(),
         };
     }

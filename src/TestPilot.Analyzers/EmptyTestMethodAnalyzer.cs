@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -16,11 +15,6 @@ namespace TestPilot.Analyzers;
 public sealed class EmptyTestMethodAnalyzer : DiagnosticAnalyzer
 {
     public const string DiagnosticId = "TP0001";
-
-    private static readonly ImmutableArray<string> TestAttributeFullNames = ImmutableArray.Create(
-        "NUnit.Framework.TestAttribute",
-        "Xunit.FactAttribute",
-        "Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute");
 
     private static readonly DiagnosticDescriptor Rule = new(
         DiagnosticId,
@@ -55,10 +49,7 @@ public sealed class EmptyTestMethodAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var isTest = methodSymbol.GetAttributes()
-            .Any(a => a.AttributeClass is { } attributeClass && TestAttributeFullNames.Contains(attributeClass.ToDisplayString()));
-
-        if (!isTest)
+        if (!methodSymbol.IsTestMethod())
         {
             return;
         }

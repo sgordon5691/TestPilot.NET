@@ -46,6 +46,7 @@ internal static class XUnitTestDiscoverer
                     Id = fullyQualifiedName,
                     Name = methodSymbol.Name,
                     FullyQualifiedName = fullyQualifiedName,
+                    FilePath = tree.FilePath,
                 });
             }
         }

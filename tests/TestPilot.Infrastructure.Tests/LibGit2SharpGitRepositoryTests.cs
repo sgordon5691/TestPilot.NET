@@ -90,6 +90,20 @@ public class LibGit2SharpGitRepositoryTests
     }
 
     [Test]
+    public void WorkingDirectory_IsTheRepositoryRoot_EvenWhenConstructedFromASubdirectory()
+    {
+        CommitFile("a.txt", "hello");
+        var subdirectory = Path.Combine(_repoPath, "sub");
+        Directory.CreateDirectory(subdirectory);
+
+        var gitRepository = new LibGit2SharpGitRepository(subdirectory);
+
+        Assert.That(
+            Path.GetFullPath(gitRepository.WorkingDirectory).TrimEnd(Path.DirectorySeparatorChar),
+            Is.EqualTo(Path.GetFullPath(_repoPath).TrimEnd(Path.DirectorySeparatorChar)));
+    }
+
+    [Test]
     public void Constructor_DiscoversRepositoryFromASubdirectory()
     {
         CommitFile("a.txt", "hello");

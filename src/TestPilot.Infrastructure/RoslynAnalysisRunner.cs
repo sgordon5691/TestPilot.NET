@@ -20,6 +20,10 @@ public static class RoslynAnalysisRunner
     private static readonly ImmutableArray<DiagnosticAnalyzer> Analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(
         new EmptyTestMethodAnalyzer(),
         new ThreadSleepAnalyzer(),
+        new NonDescriptiveTestNameAnalyzer(),
+        new SharedMutableStateAnalyzer(),
+        new DuplicateTestAnalyzer(),
+        new AsyncVoidTestMethodAnalyzer(),
         new NonDisposedTestContextAnalyzer(),
         new HardCodedDelayAnalyzer());
 

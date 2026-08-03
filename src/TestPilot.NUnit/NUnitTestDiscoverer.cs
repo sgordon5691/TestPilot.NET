@@ -47,6 +47,7 @@ internal static class NUnitTestDiscoverer
                     Id = fullyQualifiedName,
                     Name = methodSymbol.Name,
                     FullyQualifiedName = fullyQualifiedName,
+                    FilePath = tree.FilePath,
                 });
             }
         }

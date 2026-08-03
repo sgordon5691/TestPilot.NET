@@ -45,6 +45,7 @@ internal static class MSTestTestDiscoverer
                     Id = fullyQualifiedName,
                     Name = methodSymbol.Name,
                     FullyQualifiedName = fullyQualifiedName,
+                    FilePath = tree.FilePath,
                 });
             }
         }

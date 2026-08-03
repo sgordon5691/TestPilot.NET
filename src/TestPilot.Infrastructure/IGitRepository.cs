@@ -8,6 +8,12 @@ namespace TestPilot.Infrastructure;
 public interface IGitRepository
 {
     /// <summary>
+    /// Absolute path to the repository's working directory - the base the relative paths
+    /// returned by <see cref="GetChangedFiles"/> are rooted at.
+    /// </summary>
+    string WorkingDirectory { get; }
+
+    /// <summary>
     /// Files changed between <paramref name="sinceRef"/> and the current working directory
     /// (including uncommitted changes).
     /// </summary>

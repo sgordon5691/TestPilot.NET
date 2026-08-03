@@ -6,10 +6,15 @@ public sealed class LibGit2SharpGitRepository : IGitRepository
 {
     private readonly string _repositoryPath;
 
+    public string WorkingDirectory { get; }
+
     public LibGit2SharpGitRepository(string path)
     {
         _repositoryPath = Repository.Discover(path)
             ?? throw new InvalidOperationException($"No git repository found at or above '{path}'.");
+
+        using var repo = new Repository(_repositoryPath);
+        WorkingDirectory = repo.Info.WorkingDirectory;
     }
 
     public IReadOnlyList<string> GetChangedFiles(string sinceRef)
