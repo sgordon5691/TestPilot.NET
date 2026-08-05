@@ -88,7 +88,7 @@ dotnet run --project src/TestPilot.Cli -- analyze "Test Projects/SampleApp.Playw
 ### `testpilot analyze`
 
 ```
-testpilot analyze <result-file> [--format console|json|markdown|sarif|html] [--output <path>] [--history-dir <dir>] [--project <csproj>] [--framework nunit|xunit|mstest]
+testpilot analyze <result-file> [--format console|json|markdown|sarif|html] [--output <path>] [--history-dir <dir>] [--project <csproj>] [--framework nunit|xunit|mstest] [--disable-analyzers <ruleIds>] [--analyzer-plugins <paths>]
 ```
 
 | Option | Description |
@@ -99,6 +99,8 @@ testpilot analyze <result-file> [--format console|json|markdown|sarif|html] [--o
 | `--history-dir` | Directory for TestPilot's local run-history store. Default: `.testpilot`. |
 | `--project` | Path to the test project's `.csproj`. Enables real Roslyn-based test discovery and TestPilot's built-in Roslyn analyzers. Without it, TestPilot still runs the history-based analyzers (`FLAKY001`, `SLOW001`), just without source-level diagnostics. |
 | `--framework` | `nunit` (default), `xunit`, or `mstest` — which adapter parses `<result-file>` and discovers tests in `--project`. |
+| `--disable-analyzers` | Comma-separated Roslyn rule IDs to skip (e.g. `TP0003,BUNIT0001`) — the disabled analyzers don't run at all, rather than having their output filtered out afterward. Falls back to `testpilot.json`'s `disabledAnalyzers` array. Default: none disabled. |
+| `--analyzer-plugins` | Comma-separated paths to third-party analyzer DLLs to load and run alongside the built-ins, using the same `AnalyzerFileReference` mechanism `dotnet build`/Visual Studio use for analyzer NuGet packages. **This runs arbitrary code from the given files** — only point it at DLLs you trust, exactly the same trust decision as installing any analyzer NuGet package. Local file paths only: TestPilot never fetches a plugin from a URL or package registry on its own. Falls back to `testpilot.json`'s `analyzerPlugins` array. Default: none loaded. |
 
 ### `testpilot changed-files`
 
@@ -114,7 +116,7 @@ Lists files changed since a given git ref (commit SHA, branch, tag), including u
 testpilot impacted-tests --since <ref> [--project <csproj>] [--framework nunit|xunit|mstest] [--repo <path>]
 ```
 
-Prints the fully-qualified names of tests actually affected by what changed since `<ref>`, one per line — pipeable straight into `dotnet test --filter "FullyQualifiedName=A|FullyQualifiedName=B"`. A test is impacted if it's declared in a changed file, or if it transitively calls or references (any depth, via real Roslyn call-graph analysis) a method, property, field, or type declared in one.
+Prints the fully-qualified names of tests actually affected by what changed since `<ref>`, one per line — pipeable straight into `dotnet test --filter "FullyQualifiedName=A|FullyQualifiedName=B"`. A test is impacted if it's declared in a changed file, or if it transitively calls or references (any depth, via real Roslyn call-graph analysis) a method, property, field, or type declared in one — including across a `ProjectReference` to a separate production project, since MSBuildWorkspace resolves those with full source, not just compiled metadata.
 
 | Option | Description |
 |---|---|
@@ -123,7 +125,7 @@ Prints the fully-qualified names of tests actually affected by what changed sinc
 | `--framework` | `nunit` (default), `xunit`, or `mstest`. Falls back to `testpilot.json`. |
 | `--repo` | Path within the git repository. Default: current directory. |
 
-Impact is currently scoped to a single project — changes in a separately-referenced production project aren't seen (a solution-wide follow-up is possible future work). Since git reports changed *files*, not changed *lines*, impact is file-granular: if a test's own file changes, every test in that file is reported as impacted, even if only one of them was actually touched.
+Since git reports changed *files*, not changed *lines*, impact is file-granular: if a test's own file changes, every test in that file is reported as impacted, even if only one of them was actually touched.
 
 ### Configuration file
 
@@ -168,6 +170,8 @@ dotnet run --project src/TestPilot.Cli -- analyze result.trx
 | `historyDirectory` | `--history-dir` | `.testpilot` |
 | `project` | `--project` | none (source-level diagnostics skipped) |
 | `framework` | `--framework` | `nunit` |
+| `disabledAnalyzers` | `--disable-analyzers` | none (all analyzers run) |
+| `analyzerPlugins` | `--analyzer-plugins` | none (no plugins loaded) |
 
 `--output` has no `testpilot.json` equivalent — it's always passed on the command line.
 
@@ -259,12 +263,13 @@ Building the solution (`dotnet build TestPilot.slnx`) and running the full test 
 **Done (since v1.0.0):**
 - SARIF reporter, for GitHub Code Scanning and other SARIF-consuming CI dashboards
 - HTML reporter, for sharing a report without a CI dashboard
-- Test-impact analysis (`testpilot impacted-tests`) built on the `changed-files` primitive, using real Roslyn call-graph analysis, single-project scope for now
+- Test-impact analysis (`testpilot impacted-tests`) built on the `changed-files` primitive, using real Roslyn call-graph analysis, now following `ProjectReference`s across projects too
 - Four more Roslyn analyzers: `TP0003` (non-descriptive test name), `TP0004` (shared mutable state), `TP0005` (duplicate test bodies), `TP0006` (`async void` test methods)
+- `--disable-analyzers` for `analyze`, to selectively skip individual Roslyn rules by ID
+- `--analyzer-plugins` for `analyze`, to load and run third-party analyzer DLLs alongside the built-ins (the same `AnalyzerFileReference` mechanism `dotnet build`/Visual Studio use for analyzer NuGet packages)
 
 **Next:**
-- Solution-wide / cross-project test-impact analysis
-- A plugin system for selectively loading analyzer packages
+- Nothing currently planned — see "Later" below, or open an issue with a suggestion
 
 **Later:**
 - Optional AI-assisted insights (never required — everything above works without one)

@@ -13,4 +13,8 @@ public sealed class TestPilotOptions
     public string? Project { get; set; }
 
     public string? Framework { get; set; }
+
+    public string[]? DisabledAnalyzers { get; set; }
+
+    public string[]? AnalyzerPlugins { get; set; }
 }

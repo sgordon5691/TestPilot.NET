@@ -41,6 +41,61 @@ public class AnalyzeCommandIntegrationTests
     private static string NewHistoryDir() =>
         Path.Combine(Path.GetTempPath(), "testpilot-it-history", Guid.NewGuid().ToString());
 
+    private const string PluginProjectFileContents = """
+        <Project Sdk="Microsoft.NET.Sdk">
+
+          <PropertyGroup>
+            <TargetFramework>netstandard2.0</TargetFramework>
+            <LangVersion>latest</LangVersion>
+          </PropertyGroup>
+
+          <ItemGroup>
+            <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" PrivateAssets="all" />
+          </ItemGroup>
+
+        </Project>
+        """;
+
+    private const string PluginAnalyzerSource = """
+        using System.Collections.Immutable;
+        using Microsoft.CodeAnalysis;
+        using Microsoft.CodeAnalysis.CSharp;
+        using Microsoft.CodeAnalysis.CSharp.Syntax;
+        using Microsoft.CodeAnalysis.Diagnostics;
+
+        namespace TestPlugin
+        {
+            [DiagnosticAnalyzer(LanguageNames.CSharp)]
+            public sealed class AnyClassAnalyzer : DiagnosticAnalyzer
+            {
+                public const string DiagnosticId = "PLUGIN001";
+
+                private static readonly DiagnosticDescriptor Rule = new(
+                    DiagnosticId,
+                    "Plugin saw a class declaration",
+                    "Plugin analyzer saw class '{0}'",
+                    "Plugin.Test",
+                    DiagnosticSeverity.Info,
+                    true);
+
+                public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Rule);
+
+                public override void Initialize(AnalysisContext context)
+                {
+                    context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+                    context.EnableConcurrentExecution();
+                    context.RegisterSyntaxNodeAction(Analyze, SyntaxKind.ClassDeclaration);
+                }
+
+                private static void Analyze(SyntaxNodeAnalysisContext context)
+                {
+                    var declaration = (ClassDeclarationSyntax)context.Node;
+                    context.ReportDiagnostic(Diagnostic.Create(Rule, declaration.Identifier.GetLocation(), declaration.Identifier.Text));
+                }
+            }
+        }
+        """;
+
     [Test]
     public async Task Analyze_WithProject_ConsoleFormat_ReportsAllDiagnosticSources()
     {
@@ -59,6 +114,73 @@ public class AnalyzeCommandIntegrationTests
         Assert.That(stdOut, Does.Contain("TP0006"), "async-void-test Roslyn analyzer diagnostic missing");
         Assert.That(stdOut, Does.Contain("SLOW001"), "slow-test Application analyzer diagnostic missing");
         Assert.That(stdOut, Does.Contain("Runs Analyzed:     1"));
+    }
+
+    [Test]
+    public async Task Analyze_WithDisabledAnalyzers_OmitsThoseRulesButKeepsOthers()
+    {
+        var (exitCode, stdOut, stdErr) = await CliProcess.RunAsync(
+            null,
+            "analyze", _resultXmlPath,
+            "--project", FixtureProjectPath,
+            "--history-dir", NewHistoryDir(),
+            "--disable-analyzers", "TP0001,TP0002");
+
+        Assert.That(exitCode, Is.EqualTo(0), stdErr);
+        Assert.That(stdOut, Does.Not.Contain("TP0001"), "TP0001 should have been disabled");
+        Assert.That(stdOut, Does.Not.Contain("TP0002"), "TP0002 should have been disabled");
+        Assert.That(stdOut, Does.Contain("TP0003"), "TP0003 should still run when not disabled");
+    }
+
+    [Test]
+    public async Task Analyze_WithAnalyzerPlugin_IncludesPluginDiagnosticAlongsideBuiltIns()
+    {
+        var pluginDir = Path.Combine(Path.GetTempPath(), "testpilot-it-plugin", Guid.NewGuid().ToString());
+        Directory.CreateDirectory(pluginDir);
+
+        try
+        {
+            var pluginProjectPath = Path.Combine(pluginDir, "TestPlugin.csproj");
+            await File.WriteAllTextAsync(pluginProjectPath, PluginProjectFileContents);
+            await File.WriteAllTextAsync(Path.Combine(pluginDir, "AnyClassAnalyzer.cs"), PluginAnalyzerSource);
+
+            var (buildExitCode, _, buildStdErr) = await CliProcess.RunDotnetAsync(null, "build", pluginProjectPath, "-c", "Release");
+            Assert.That(buildExitCode, Is.EqualTo(0), $"plugin build failed: {buildStdErr}");
+
+            var pluginDllPath = Path.Combine(pluginDir, "bin", "Release", "netstandard2.0", "TestPlugin.dll");
+            Assert.That(File.Exists(pluginDllPath), Is.True, "plugin DLL was not produced");
+
+            var (exitCode, stdOut, stdErr) = await CliProcess.RunAsync(
+                null,
+                "analyze", _resultXmlPath,
+                "--project", FixtureProjectPath,
+                "--history-dir", NewHistoryDir(),
+                "--analyzer-plugins", pluginDllPath);
+
+            Assert.That(exitCode, Is.EqualTo(0), stdErr);
+            Assert.That(stdOut, Does.Contain("PLUGIN001"), "plugin analyzer diagnostic missing");
+            Assert.That(stdOut, Does.Contain("TP0001"), "built-in analyzer diagnostic missing alongside plugin");
+        }
+        finally
+        {
+            Directory.Delete(pluginDir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Analyze_WithNonexistentAnalyzerPlugin_ReturnsExitCode1WithErrorMessage()
+    {
+        var missingPath = Path.Combine(Path.GetTempPath(), $"testpilot-missing-plugin-{Guid.NewGuid()}.dll");
+
+        var (exitCode, _, stdErr) = await CliProcess.RunAsync(
+            null,
+            "analyze", _resultXmlPath,
+            "--project", FixtureProjectPath,
+            "--history-dir", NewHistoryDir(),
+            "--analyzer-plugins", missingPath);
+
+        Assert.That(exitCode, Is.EqualTo(1));
+        Assert.That(stdErr, Does.Contain("Analyzer plugin not found"));
     }
 
     [Test]

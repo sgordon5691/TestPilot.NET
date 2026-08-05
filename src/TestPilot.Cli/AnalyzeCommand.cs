@@ -11,8 +11,9 @@ namespace TestPilot.Cli;
 /// <summary>
 /// Wires "testpilot analyze": parse an NUnit result file, append it to run history,
 /// analyze the suite's health, and write a report in the requested format. When --project
-/// is given, also loads the real Compilation for source-based test discovery and runs the
-/// Roslyn analyzers (TP0001, TP0002) against it, merging their diagnostics into the report.
+/// is given, also loads the real Compilation for source-based test discovery and runs
+/// TestPilot's built-in Roslyn analyzers plus any --analyzer-plugins against it, merging their
+/// diagnostics into the report.
 /// </summary>
 internal static class AnalyzeCommand
 {
@@ -54,6 +55,20 @@ internal static class AnalyzeCommand
                 + "back to testpilot.json, then \"nunit\", when omitted.",
         };
 
+        var disableAnalyzersOption = new Option<string?>("--disable-analyzers")
+        {
+            Description = "Comma-separated Roslyn rule IDs to skip (e.g. TP0003,BUNIT0001). Falls back to "
+                + "testpilot.json's \"disabledAnalyzers\" array when omitted; no rules are disabled by default.",
+        };
+
+        var analyzerPluginsOption = new Option<string?>("--analyzer-plugins")
+        {
+            Description = "Comma-separated paths to third-party analyzer DLLs to load and run alongside "
+                + "TestPilot's built-in analyzers. Runs arbitrary code from the given files - only point "
+                + "this at DLLs you trust, the same as installing any analyzer NuGet package. Falls back to "
+                + "testpilot.json's \"analyzerPlugins\" array when omitted; none are loaded by default.",
+        };
+
         var command = new Command("analyze", "Parse an NUnit result file, analyze test health, and produce a report.")
         {
             resultFileArgument,
@@ -62,6 +77,8 @@ internal static class AnalyzeCommand
             historyDirOption,
             projectOption,
             frameworkOption,
+            disableAnalyzersOption,
+            analyzerPluginsOption,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
@@ -72,8 +89,10 @@ internal static class AnalyzeCommand
             var historyDir = parseResult.GetValue(historyDirOption);
             var project = parseResult.GetValue(projectOption);
             var framework = parseResult.GetValue(frameworkOption);
+            var disabledAnalyzers = parseResult.GetValue(disableAnalyzersOption);
+            var analyzerPlugins = parseResult.GetValue(analyzerPluginsOption);
 
-            return await RunAsync(services, resultFile, format, output, historyDir, project, framework, cancellationToken);
+            return await RunAsync(services, resultFile, format, output, historyDir, project, framework, disabledAnalyzers, analyzerPlugins, cancellationToken);
         });
 
         return command;
@@ -87,6 +106,8 @@ internal static class AnalyzeCommand
         string? historyDirFromCli,
         FileInfo? projectFromCli,
         string? frameworkFromCli,
+        string? disabledAnalyzersFromCli,
+        string? analyzerPluginsFromCli,
         CancellationToken cancellationToken)
     {
         var configuredOptions = services.GetRequiredService<IOptions<TestPilotOptions>>().Value;
@@ -95,6 +116,12 @@ internal static class AnalyzeCommand
         var historyDir = historyDirFromCli ?? configuredOptions.HistoryDirectory;
         var project = projectFromCli ?? (configuredOptions.Project is { } configuredProject ? new FileInfo(configuredProject) : null);
         var framework = frameworkFromCli ?? configuredOptions.Framework ?? "nunit";
+        var disabledAnalyzers = disabledAnalyzersFromCli?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            ?? configuredOptions.DisabledAnalyzers
+            ?? [];
+        var analyzerPlugins = analyzerPluginsFromCli?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            ?? configuredOptions.AnalyzerPlugins
+            ?? [];
 
         var reportGenerator = services.GetServices<IReportGenerator>()
             .FirstOrDefault(g => string.Equals(g.Format, format, StringComparison.OrdinalIgnoreCase));
@@ -143,7 +170,15 @@ internal static class AnalyzeCommand
                 TestCases = adapter.DiscoverTests(compilation),
             };
 
-            roslynDiagnostics = await RoslynAnalysisRunner.AnalyzeAsync(compilation, cancellationToken);
+            try
+            {
+                roslynDiagnostics = await RoslynAnalysisRunner.AnalyzeAsync(compilation, disabledAnalyzers, analyzerPlugins, cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                await Console.Error.WriteLineAsync(ex.Message);
+                return 1;
+            }
         }
 
         var pipeline = services.GetRequiredService<AnalysisPipeline>();
